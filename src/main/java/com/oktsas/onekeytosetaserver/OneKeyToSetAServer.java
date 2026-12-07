@@ -46,6 +46,10 @@ public class OneKeyToSetAServer {
         MinecraftForge.EVENT_BUS.register(new com.oktsas.onekeytosetaserver.essentials.EssentialsEvents());
         MinecraftForge.EVENT_BUS.register(new com.oktsas.onekeytosetaserver.chatbutton.ChatButtonNetwork());
         MinecraftForge.EVENT_BUS.register(new com.oktsas.onekeytosetaserver.command.ChatButtonCommand());
+        // futures market: 行情推进 / 强平 / 04:00 结算都挂在它自己的 ticker 上（幂等）
+        com.oktsas.onekeytosetaserver.futures.FuturesTicker.register();
+        // K 线数据通道：只在专用服务器注册，客户端通道名留给附属 oktsas_chart（幂等）
+        com.oktsas.onekeytosetaserver.futures.FuturesChartNet.register();
     }
 
     public static MinecraftServer server() {
@@ -69,6 +73,7 @@ public class OneKeyToSetAServer {
         com.oktsas.onekeytosetaserver.command.ResCommand.register(event.getDispatcher());
         com.oktsas.onekeytosetaserver.essentials.EssentialsCommands.register(event.getDispatcher());
         com.oktsas.onekeytosetaserver.command.ChatButtonCommand.register(event.getDispatcher());
+        com.oktsas.onekeytosetaserver.futures.FuturesCommands.register(event.getDispatcher());
     }
 
     @SubscribeEvent
@@ -148,10 +153,6 @@ public class OneKeyToSetAServer {
         com.oktsas.onekeytosetaserver.world.WorldPropertyListener.loadConfig(gameDir);
         com.oktsas.onekeytosetaserver.essentials.EssentialsData.loadAll(gameDir);
         com.oktsas.onekeytosetaserver.chatbutton.ChatButtonStore.loadAll(gameDir);
-        // runtime-only worlds come online without a restart
-        for (MvWorld world : MvWorldManager.runtimeOnlyWorlds().toArray(new MvWorld[0])) {
-            MvWorldManager.loadRuntime(world);
-        }
         long loaded = 0;
         for (MvWorld world : MvWorldManager.all()) {
             if (MvWorldManager.levelOf(world) != null) {
@@ -173,6 +174,7 @@ public class OneKeyToSetAServer {
         com.oktsas.onekeytosetaserver.domain.DomainManager.save();
         com.oktsas.onekeytosetaserver.domain.DomainManager.clearCache();
         com.oktsas.onekeytosetaserver.domain.DomainProtection.clear();
+        com.oktsas.onekeytosetaserver.futures.FuturesChart.shutdown();
         server = null;
     }
 }

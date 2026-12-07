@@ -40,17 +40,11 @@ import java.util.stream.Stream;
  * Owns every managed world: the registry, the generated dimension datapack, and the runtime
  * load / unload / create / delete / reset operations.
  *
- * <p>Two load paths exist on purpose:</p>
- * <ul>
- *   <li>at startup a datapack entry is written for every world the server should have on boot
- *       (no mixin, plain vanilla world loading),</li>
- *   <li>anything marked with {@value #HOTLOAD_MARKER}, or created/loaded while the server runs, goes
- *       through {@link RuntimeDimensionLoader}.</li>
- * </ul>
+ * <p>Every world the server should have on boot gets a datapack entry at startup and is then loaded by
+ * vanilla (no mixin, no runtime injection). Worlds created or loaded while the server runs still go
+ * through {@link RuntimeDimensionLoader}.</p>
  */
 public final class MvWorldManager {
-    /** Marker file that keeps a world out of the startup datapack so it can be loaded at runtime. */
-    public static final String HOTLOAD_MARKER = ".hotload";
 
     private static final Set<String> IGNORED = Set.of(
             "config", "defaultconfigs", "mods", "libraries", "logs", "crash-reports", "assets", "versions",
@@ -59,7 +53,6 @@ public final class MvWorldManager {
             "patchouli_books", "serverconfig", "downloads", "backups", "world_backups");
 
     private static final Map<String, MvWorld> WORLDS = new LinkedHashMap<>();
-    private static final List<MvWorld> RUNTIME_ONLY = new ArrayList<>();
 
     private static Path gameDir;
     private static String mainLevelName = "world";
@@ -78,7 +71,6 @@ public final class MvWorldManager {
             Path dimensionDir = datapackRoot.resolve("data").resolve(OneKeyToSetAServer.MODID).resolve("dimension");
 
             WORLDS.clear();
-            RUNTIME_ONLY.clear();
             ManagedWorlds.clear();
 
             List<Path> folders = findWorldFolders(gameDir);
@@ -91,11 +83,6 @@ public final class MvWorldManager {
                     OneKeyToSetAServer.LOGGER.info("[MV] world {} is not auto-loaded, use /mv load {}", folder, folder);
                     continue;
                 }
-                if (Files.exists(dir.resolve(HOTLOAD_MARKER))) {
-                    RUNTIME_ONLY.add(world);
-                    OneKeyToSetAServer.LOGGER.info("[MV] world {} marked for runtime loading", folder);
-                    continue;
-                }
                 Files.createDirectories(dimensionDir);
                 writePackMcmeta(datapackRoot);
                 Files.writeString(dimensionDir.resolve(world.dimensionPath + ".json"),
@@ -103,15 +90,11 @@ public final class MvWorldManager {
                 ManagedWorlds.register(world.dimensionPath, world.folder);
                 declared++;
             }
-            OneKeyToSetAServer.LOGGER.info("[MV] startup scan: {} world(s) known, {} in datapack, {} runtime-only",
-                    WORLDS.size(), declared, RUNTIME_ONLY.size());
+            OneKeyToSetAServer.LOGGER.info("[MV] startup scan: {} world(s) known, {} in datapack",
+                    WORLDS.size(), declared);
         } catch (Throwable t) {
             OneKeyToSetAServer.LOGGER.error("[MV] startup scan failed", t);
         }
-    }
-
-    public static List<MvWorld> runtimeOnlyWorlds() {
-        return RUNTIME_ONLY;
     }
 
     // ------------------------------------------------------------------ registry
@@ -164,9 +147,6 @@ public final class MvWorldManager {
         }
         ManagedWorlds.register(world.dimensionPath, world.folder);
         boolean ok = RuntimeDimensionLoader.load(server, world);
-        if (ok && RUNTIME_ONLY.contains(world)) {
-            RUNTIME_ONLY.remove(world);
-        }
         if (ok) {
             // A managed world cannot keep a spawn point of its own in its level data (see applyDefaultSpawn), so
             // the mod records one itself; without it /mv tp and every respawn used the main world's 0,0,0.

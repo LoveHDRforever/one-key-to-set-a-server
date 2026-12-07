@@ -1,0 +1,39 @@
+modLoader="javafml"
+loaderVersion="${loader_version_range}"
+license="${mod_license}"
+
+# Client side addon: it draws the K-line screen for the futures market of onekeytosetaserver.
+# Everything it receives comes over the "onekeytosetaserver:chart" channel; without the server mod the
+# addon loads and simply sits idle instead of refusing to start the client.
+[[mods]]
+modId="${mod_id}"
+version="${mod_version}"
+displayName="${mod_name}"
+authors="${mod_authors}"
+# A chart only makes sense on a client, so the loader never starts this mod on a dedicated server - and a
+# client that does not have it is not rejected either.
+clientSideOnly=true
+displayTest="IGNORE_ALL_VERSION"
+description='''客户端 K 线图附属：接收 onekeytosetaserver 期货的 OHLC 数据，在客户端以格子化界面绘制 K 线。'''
+
+[[dependencies.${mod_id}]]
+    modId="forge"
+    mandatory=true
+    versionRange="${forge_version_range}"
+    ordering="NONE"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_version_range}"
+    ordering="NONE"
+    side="CLIENT"
+
+# Optional: the server mod owns the candles. A client without it keeps working, the chart just never opens.
+[[dependencies.${mod_id}]]
+    modId="onekeytosetaserver"
+    mandatory=false
+    versionRange="[0.3,)"
+    ordering="AFTER"
+    side="CLIENT"

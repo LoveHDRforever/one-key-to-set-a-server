@@ -100,6 +100,31 @@ public final class MoneyService {
         return true;
     }
 
+    /**
+     * Takes money even when the balance cannot cover it, leaving a negative balance.
+     *
+     * <p>Only the futures market uses this: a blow-up is settled immediately against the wallet instead of
+     * being postponed as a ledger debt, so a negative balance <em>is</em> the debt. Every other subsystem
+     * keeps using {@link #withdraw} and therefore still refuses to overdraw.</p>
+     *
+     * @return the amount actually taken (the whole amount, possibly leaving the balance negative)
+     */
+    public static double withdrawAllowNegative(MinecraftServer server, UUID player, double amount) {
+        if (server == null || player == null || !Double.isFinite(amount) || amount <= 0.0D) {
+            return 0.0D;
+        }
+        Data data = data(server);
+        BigDecimal current = data.balances.getOrDefault(player, BigDecimal.ZERO);
+        BigDecimal left = current.subtract(scale(amount));
+        if (left.signum() == 0) {
+            data.balances.remove(player);
+        } else {
+            data.balances.put(player, left);
+        }
+        data.setDirty();
+        return amount;
+    }
+
     public static boolean transfer(MinecraftServer server, UUID from, UUID to, double amount) {
         if (amount <= 0.0D || !withdraw(server, from, amount)) {
             return false;

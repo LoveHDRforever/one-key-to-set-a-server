@@ -5,6 +5,7 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.oktsas.onekeytosetaserver.OneKeyToSetAServer;
 import com.oktsas.onekeytosetaserver.economy.MoneyService;
+import com.oktsas.onekeytosetaserver.futures.FuturesStats;
 import com.oktsas.onekeytosetaserver.trade.TradeBlacklist;
 import com.oktsas.onekeytosetaserver.util.ItemNames;
 import com.oktsas.onekeytosetaserver.world.MvWorld;
@@ -615,6 +616,8 @@ public final class MarketManager {
         double payout = listing.price - fee;
         MoneyService.deposit(player.getServer(), UUID.fromString(listing.seller), payout);
         ItemStack sold = decode(listing.item);
+        int soldQty = Math.max(1, sold.getCount());
+        FuturesStats.recordTrade(idOf(sold), listing.price / soldQty, soldQty);
         if (!player.getInventory().add(sold)) {
             player.drop(sold, false);
         }

@@ -37,6 +37,8 @@ public final class MenuManager {
     public static final String WORLDS = "worlds";
     public static final int MAX_ROWS = 5;
     public static final int EDITOR_TOOLBAR_SLOT = 45;
+    /** Layout version that carries the futures-market button (0.3.0). */
+    private static final int LAYOUT_FUTURES = 2;
 
     /** Menus the mod ships and never lets an operator delete. */
     private static final Set<String> BUILTIN = Set.of(MAIN);
@@ -96,6 +98,12 @@ public final class MenuManager {
         public String id = "";
         public String title = "§8菜单";
         public int rows = 5;
+        /**
+         * Layout version written by the mod. 0 = file from before the futures entry existed; bumped to
+         * {@link #LAYOUT_FUTURES} once the futures button has been added, so an operator who deletes it again
+         * does not get it re-inserted on every boot.
+         */
+        public int schema = 0;
         public Map<String, Button> buttons = new LinkedHashMap<>();
 
         public boolean editable() {
@@ -158,6 +166,7 @@ public final class MenuManager {
             MENUS.put(MAIN, defaultMain());
         }
         renameShopButton();
+        addFuturesButton();
         save();
         OneKeyToSetAServer.LOGGER.info("[Menu] {} editable menu(s) loaded", MENUS.size());
     }
@@ -179,6 +188,53 @@ public final class MenuManager {
         if (renamed > 0) {
             OneKeyToSetAServer.LOGGER.info("[Menu] renamed {} button(s) from 官方商店 to 服务器商店", renamed);
         }
+    }
+
+    /**
+     * Adds the futures-market entry to the main menu exactly once. Servers that already have a
+     * {@code menus.json} predate 0.3.0, so {@link #defaultMain()} alone would never reach them; the
+     * {@code schema} marker keeps this idempotent and lets an operator delete the button for good.
+     */
+    private static void addFuturesButton() {
+        MenuDef main = MENUS.get(MAIN);
+        if (main == null || main.schema >= LAYOUT_FUTURES) {
+            return;
+        }
+        main.schema = LAYOUT_FUTURES;
+        for (Button button : main.buttons.values()) {
+            if (button != null && "futures".equalsIgnoreCase(button.argument())) {
+                return;
+            }
+        }
+        int slot = futuresSlot(main);
+        if (slot < 0) {
+            OneKeyToSetAServer.LOGGER.warn("[Menu] main menu is full, futures button not added");
+            return;
+        }
+        main.set(slot, futuresButton());
+        OneKeyToSetAServer.LOGGER.info("[Menu] added the futures-market button to the main menu (slot {})", slot);
+    }
+
+    /** First free slot of row 3 (slots 18-26), then any free slot, or -1 when the menu is full. */
+    private static int futuresSlot(MenuDef main) {
+        for (int slot = 25; slot <= 26; slot++) {
+            if (!main.has(slot)) {
+                return slot;
+            }
+        }
+        for (int slot = 0; slot < main.slotCount(); slot++) {
+            if (!main.has(slot)) {
+                return slot;
+            }
+        }
+        return -1;
+    }
+
+    private static Button futuresButton() {
+        return new Button(new ItemStack(Items.CLOCK), "§6期货市场（高风险）", MvMenus.Action.COMMAND_PLAYER, "futures",
+                "§7对大宗物品的未来价格下注",
+                "§7杠杆、强平、爆仓、实物交割",
+                "§c投资有风险，入市需谨慎");
     }
 
     private static void clamp(MenuDef def) {
@@ -210,6 +266,7 @@ public final class MenuManager {
         def.id = MAIN;
         def.title = "§8世界菜单";
         def.rows = 5;
+        def.schema = LAYOUT_FUTURES;
         def.set(19, new Button(new ItemStack(Items.GRASS_BLOCK), "§a世界列表", MvMenus.Action.OPEN_MENU, WORLDS,
                 "§7查看并传送到各个世界"));
         def.set(20, new Button(new ItemStack(Items.EMERALD), "§a服务器商店", MvMenus.Action.COMMAND_PLAYER, "shop",
@@ -222,6 +279,7 @@ public final class MenuManager {
                 "§7销毁不需要的物品"));
         def.set(24, new Button(new ItemStack(Items.CHEST), "§6售卖区（卖任意物品）", MvMenus.Action.COMMAND_PLAYER,
                 "sell", "§7把想卖的物品放进箱子界面", "§7确认后自动结算，不可卖的原样退回"));
+        def.set(25, futuresButton());
         def.set(31, new Button(new ItemStack(Items.BARRIER), "§c关闭", MvMenus.Action.CLOSE, "",
                 "§7点击关闭菜单"));
         return def;

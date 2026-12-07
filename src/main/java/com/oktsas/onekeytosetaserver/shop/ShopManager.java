@@ -8,6 +8,7 @@ import com.google.gson.JsonParser;
 import com.google.gson.reflect.TypeToken;
 import com.oktsas.onekeytosetaserver.OneKeyToSetAServer;
 import com.oktsas.onekeytosetaserver.economy.MoneyService;
+import com.oktsas.onekeytosetaserver.futures.FuturesStats;
 import com.oktsas.onekeytosetaserver.market.MarketManager;
 import com.oktsas.onekeytosetaserver.trade.TradeBlacklist;
 import com.oktsas.onekeytosetaserver.world.MvWorld;
@@ -1054,6 +1055,7 @@ public final class ShopManager {
                 player.drop(stack, false);
             }
         }
+        FuturesStats.recordTrade(idOf(single), unit, amount);
         player.sendSystemMessage(Component.literal("§a已购买 " + amount + " × ")
                 .append(com.oktsas.onekeytosetaserver.util.ItemNames.withId(entry.itemId()))
                 .append(Component.literal("§a，花费 " + MoneyService.format(total)
@@ -1184,6 +1186,7 @@ public final class ShopManager {
         }
         double earned = entry.price() * amount;
         MoneyService.deposit(player.getServer(), player.getUUID(), earned);
+        FuturesStats.recordTrade(key, entry.price(), amount);
         player.sendSystemMessage(Component.literal("§a已出售 " + amount + " × ")
                 .append(com.oktsas.onekeytosetaserver.util.ItemNames.withId(key))
                 .append(Component.literal("§a，获得 " + MoneyService.format(earned)

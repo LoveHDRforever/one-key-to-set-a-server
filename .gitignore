@@ -15,6 +15,7 @@ logs/
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
 !chatbridge/gradle/wrapper/gradle-wrapper.jar
+!oktsas_chart/gradle/wrapper/gradle-wrapper.jar
 
 # --- editors ------------------------------------------------------------------
 .idea/

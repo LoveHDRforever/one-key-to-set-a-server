@@ -1,5 +1,36 @@
 # 更新日志
 
+## 0.3.0
+
+* **移除 `.hotload` 热加载标记机制**：删除 `HOTLOAD_MARKER` / `RUNTIME_ONLY` / `runtimeOnlyWorlds()`
+  以及 `ServerStartedEvent` 里逐个 `loadRuntime` 运行期世界的循环。所有 `autoLoad` 世界统一在启动期
+  经生成的数据包加载（`/mv load`、`/mv create`、`reset` 的运行时注入保留）。
+  原因：后注册的维度拿不到第三方 mod 按维度做的初始化（典型是 Alex's Caves 的生物群系源补丁），
+  生成区块时 `HolderSet.contains(null)` NPE，直接崩服；`hotworld` 就是这样把整个服务器带崩的。
+* **新增期货市场** `/futures`：6 种大宗物品（铁/铜/金/圆石/安山岩/沙子），1 手 = 64 个；
+  系统做市 + 滑点深度模型；杠杆不限、可爆仓倒欠；每笔成交收 8% 手续费（开/平/交割各一次）。
+* `/menu` 主菜单新增「期货市场（高风险）」入口（第 3 行第 8 格，时钟图标）；老服务器的 `menus.json`
+  会按 `schema` 标记**只补一次**，玩家删掉后不会回填。
+* 价格体系：成交（商店买卖 + 自由市场成交）按游戏日算 VWAP，**延迟 3 个游戏日**写回商店官方价，
+  并夹在初始价 10% ~ 1000%；期货自有行情盘（OU + 净持仓冲击），每游戏日 **04:00** 结算。
+* **倒欠改为即时扣款**：不再维护独立欠款台账，强制平仓/到期/实物交割缺货的差额**当场从余额扣走**，
+  余额允许为负（负余额即欠款，赚钱自动补正）；`/futures pay` 仅保留为兼容提示；
+  旧版 `ledger.json` 里残留的欠款会在首次启动时一次性扣成负余额并清空。
+* 强制平仓：权益 ≤ 合约总价值 × 0.5% 时催缴，**5 分钟 ± 3 分钟（现实时间）后**执行，延迟期间可能倒欠；
+  倒欠记欠款，欠款未清不能开新仓，`/futures pay` 还清。
+* 交割：开仓时选现金或实物；实物由 Create 包裹（`PackageItem`，反射桥，未装则降级散件）
+  投进本 mod 邮箱；空头到期从背包/末影箱/邮箱搜刮，缺货按结算价 ×1.2 折现，付不起转欠款。
+* 五个 Forge 事件供其它玩法挂接：`FuturesMarginCallEvent` / `FuturesLiquidationEvent` /
+  `FuturesBankruptcyEvent` / `FuturesSettlementEvent` / `FuturesDeliveryEvent`。
+* 数据文件 `<服务器根>/multiverse/futures/{config,market,positions,stats,ledger,pool,ack}.json`，
+  损坏一律**锁写保护**（`/futures admin unstick` 解）。
+* **K 线图（客户端附属 `oktsas_chart`）**：服务端每 20 tick 采样当前价格聚合成 5s/1m/5m/1d 蜡烛，
+  存 `<主世界>/multiverse/futures/candles-<item>.json`；`/futures chart [标的] [周期]` 打开，
+  期货下单页（二级菜单）也有「K 线图」入口；附属自绘"缩小版箱子格子"K 线图（45×18 格、格子尺寸可调），
+  叠加收盘价折线与 5/20 周期均线（`L` 键切换）。无附属则无 K 线图，交易不受影响。
+* 箱 GUI：行情 / 下单 / 持仓 / 免责声明四页，首次进入必须先确认风险。
+* 详见 `docs/期货市场.md`，设计稿在 `docs/agent-notes/04-futures-design.md`。
+
 ## 0.2.6
 
 * **商店支持 NBT**：商品可带 `nbt`（附魔书 / 药水的具体附魔、效果），买入按模板铸造，回收价表升级为
